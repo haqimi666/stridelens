@@ -1,0 +1,28 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "haqimi666/stridelens"
+
+import {
+  "moonbitlang/core/bigint",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn view(Array[Int64], Array[Int64], offset? : Int64, width? : Int64) -> Result[View, LayoutError]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct LayoutError {
+  message : String
+}
+
+#derive(@debug.Debug)
+pub struct View {
+  // private fields
+}
+pub fn View::elements(Self) -> @bigint.BigInt
+
+// Type aliases
+
+// Traits
