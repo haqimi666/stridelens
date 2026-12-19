@@ -93,6 +93,7 @@ fn search(
   budget : Int32,
 ) -> Verdict {
   let mut remaining = budget
+  let modulus = shared_step(left, right)
   while pending.length() > 0 {
     if remaining <= 0 {
       return Unknown
@@ -100,6 +101,14 @@ fn search(
     remaining = remaining - 1
     let (x, y) = pending.pop().unwrap()
     if x.high <= y.low || y.high <= x.low {
+      continue
+    }
+    if incompatible_offsets(
+        x.low - y.low,
+        wide(left.width),
+        wide(right.width),
+        modulus,
+      ) {
       continue
     }
     if x.low + wide(left.width) > y.low && y.low + wide(right.width) > x.low {
