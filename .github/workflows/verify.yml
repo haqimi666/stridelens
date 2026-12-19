@@ -1,0 +1,24 @@
+name: Verify
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  library:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [wasm-gc, js]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+      - run: moon version --all
+      - run: moon check --deny-warn --target ${{ matrix.backend }}
+      - run: moon build --target ${{ matrix.backend }}
+      - run: moon test --target ${{ matrix.backend }}
+      - run: moon test --release --target ${{ matrix.backend }}
+      - run: moon fmt && git diff --exit-code
