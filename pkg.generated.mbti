@@ -20,6 +20,14 @@ pub(all) struct LayoutError {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) enum Packing {
+  Empty
+  Dense
+  Padded
+  Irregular
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct Span {
   start : @bigint.BigInt
   end_exclusive : @bigint.BigInt
@@ -39,6 +47,7 @@ pub struct View {
 pub fn View::at(Self, Array[Int64]) -> Result[Span, LayoutError]
 pub fn View::elements(Self) -> @bigint.BigInt
 pub fn View::internal(Self, budget? : Int32) -> Verdict
+pub fn View::packing(Self) -> Packing
 pub fn View::span(Self) -> Span?
 pub fn View::violation(Self, Int64) -> Result[Array[Int64]?, LayoutError]
 

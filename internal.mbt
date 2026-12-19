@@ -6,6 +6,9 @@ pub fn View::internal(self : View, budget~ : Int32 = 16384) -> Verdict {
   if budget <= 0 {
     return Unknown
   }
+  if self.packing() != Irregular {
+    return Disjoint
+  }
   let mut part = root_block(self, s)
   for axis, step in self.steps {
     if self.dims[axis] > 1 && wide(step).abs() < wide(self.width) {
