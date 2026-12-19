@@ -52,6 +52,33 @@ moon test --target js
 moon test --release --target js
 ```
 
-The [independent test oracle](oracle_test.mbt) enumerates individual bytes for 676 small layouts and 18,225 ordered pairs. It checks returned coordinates as well as decisions. Continuous integration runs both targets and replays the command-line cases above.
+The [independent test oracle](oracle_test.mbt) enumerates individual bytes for 676 small layouts and 18,225 ordered pairs. It checks returned coordinates as well as decisions. [Row tests](rows_test.mbt) cover another 4,032 ordered pairs and check that one block visit suffices. Continuous integration runs both targets and replays the command-line cases above.
+
+## 图像裁剪与不同的行间距
+
+两块裁剪区域各有 20,000 行，每行保留 32 个 4 字节像素。第一块从字节 0 开始，行间距为 65,536 字节。第二块从字节 32,768 开始。只调整第二块的行间距，就会改变两者是否相交。
+
+```sh
+moon run cmd/main -- 2200000000 '20000,32:65536,4:0:4' '20000,32:65537,4:32768:4'
+moon run cmd/main -- 2200000000 '20000,32:65536,4:0:4' '20000,32:65540,4:32768:4'
+```
+
+| 第二块的行间距 | `between` | 手工核验 |
+| --- | --- | --- |
+| 65,537 | `disjoint` | 每行多走 1 字节。到最后一行累计偏移仍不足以碰到下一行的像素 |
+| 65,540 | `overlap` | `8162 × 65536` 与 `32768 + 8161 × 65540 + 31 × 4` 都等于 534904832 |
+
+旧版 `f1c1425` 在默认搜索上限下对两组都返回 `unknown`。现在按[行区间计算](guide.mbt.md#comparing-two-cropped-images)，这两组在一次块访问内就能得到结论。这里的行间距是构造的测试参数，程序只处理元数据。
+
+## Compare with real arrays
+
+The optional [Python example](examples/check_numpy_views.py) takes seven pairs of slices of a single NumPy allocation, sends only their relative descriptors to the command line, checks the result against [`numpy.shares_memory`](https://numpy.org/doc/stable/reference/generated/numpy.shares_memory.html) and replays both coordinates for every hit. Run with Python 3.10+ and NumPy installed.
+
+```sh
+python examples/check_numpy_views.py
+python examples/check_numpy_views.py --target js
+```
+
+[NumPy](https://github.com/numpy/numpy) ([BSD-3-Clause license](https://github.com/numpy/numpy/blob/main/LICENSE.txt)) is an external comparison in this example only. No NumPy code is included or required by the MoonBit library.
 
 The implementation and fixtures were developed for this library. [MIT license](LICENSE).

@@ -32,5 +32,7 @@ jobs:
           run_view 12 '2,3:0,4:0:4' | jq -e '.left.internal == {"status":"overlap","left":["0","0"],"right":["1","0"],"byte":"0"}'
           run_view 32 '4:8:0:4' '::19:2' | jq -e '.between.status == "overlap" and .between.byte == "19"'
           run_view 32 '4:8:0:4' '::20:2' | jq -e '.between.status == "disjoint"'
+          run_view 2200000000 '20000,32:65536,4:0:4' '20000,32:65537,4:32768:4' | jq -e '.between.status == "disjoint"'
+          run_view 2200000000 '20000,32:65536,4:0:4' '20000,32:65540,4:32768:4' | jq -e '.between == {"status":"overlap","left":["8162","0"],"right":["8161","31"],"byte":"534904832"}'
           if run_view 8 '::0:0'; then exit 1; fi
       - run: moon fmt && git diff --exit-code

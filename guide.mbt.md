@@ -56,9 +56,31 @@ test "a scalar moves one byte into the gap" {
 }
 ```
 
+## Comparing two cropped images
+
+When all active inner axes form a contiguous run and only the outer axis can introduce a gap, two views reduce to two sequences of rows. Reversing an axis changes how a coordinate is decoded, but preserves the sequence of byte intervals in increasing address order. Broadcasts add no distinct addresses.
+
+Let the left and right starts be `x + i*p` and `y + j*q`, with row widths `u` and `v`. Two integer intervals share a byte exactly when
+
+```text
+0 <= t(i) - j*q < band
+t(i) = x - y + u - 1 + i*p
+band = u + v - 1
+```
+
+For `m` right rows, first restrict `i` to valid left indices with `0 <= t(i) <= (m-1)*q + band - 1`. The best right index for that row is `min(m-1, floor(t(i)/q))`. When `band >= q`, every clipped left row has a match. Otherwise a match requires `t(i) mod q < band`.
+
+For the latter case, the following difference is 1 on a miss and 0 on a hit.
+
+```text
+floor((t(i) + q - band) / q) - floor(t(i) / q)
+```
+
+[The implementation](rows.mbt) sums this difference over a prefix using integer division with decreasing divisors. Binary search finds the first prefix with a hit. This takes at most logarithmically many prefix queries in the row count. Each query takes logarithmically many arithmetic steps in the pitch, with integer costs depending on bit length. It does not materialize rows. The larger of the two matched starts is a shared byte. Dividing out the pitch before decoding the inner axes handles padding that is not a multiple of the element size.
+
 ## Set a work limit
 
-The search discards separated blocks and incompatible byte lanes. If the active strides have common divisor g, every difference between element starts has the same residue modulo g. A collision requires one such difference in the range from `1 - left_width` through `right_width - 1`, inclusive. The remaining search splits blocks along the axis with the largest byte reach.
+The search discards separated blocks and incompatible byte lanes. If the active strides have common divisor g, every difference between element starts has the same residue modulo g. A collision requires one such difference in the range from `1 - left_width` through `right_width - 1`, inclusive. The row calculation applies only to eligible pairs of complete views. Other unresolved cases split blocks along the axis with the largest byte reach.
 
 For internal checks each split compares its two halves and continues within the larger half. Any collision wholly within the smaller half translates into the larger one. Repeated addresses along zero-stride axes are handled directly.
 

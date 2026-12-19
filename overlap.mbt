@@ -82,7 +82,7 @@ pub fn overlap(left : View, right : View, budget~ : Int32 = 16384) -> Verdict {
   guard left.span() is Some(a) else { return Disjoint }
   guard right.span() is Some(b) else { return Disjoint }
   let pending = [(root_block(left, a), root_block(right, b))]
-  search(left, right, pending, budget)
+  search(left, right, pending, budget, full_views=true)
 }
 
 ///|
@@ -91,6 +91,7 @@ fn search(
   right : View,
   pending : Array[(Block, Block)],
   budget : Int32,
+  full_views~ : Bool = false,
 ) -> Verdict {
   let mut remaining = budget
   let modulus = shared_step(left, right)
@@ -114,6 +115,13 @@ fn search(
     if x.low + wide(left.width) > y.low && y.low + wide(right.width) > x.low {
       let byte = if x.low > y.low { x.low } else { y.low }
       return Overlap({ left: x.anchor, right: y.anchor, byte, })
+    }
+    // The row representation describes whole views, never an internal
+    // subproblem. Try it once, after the inexpensive root checks.
+    if full_views && remaining == budget - 1 {
+      if row_overlap(left, x, right, y) is Some(result) {
+        return result
+      }
     }
     // At this point at least one block has a nonzero reach. Repeated
     // addresses along broadcast axes never need a separate branch.
