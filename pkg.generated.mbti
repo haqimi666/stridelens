@@ -9,6 +9,8 @@ import {
 // Values
 pub fn overlap(View, View, budget? : Int32) -> Verdict
 
+pub fn parse_view(StringView) -> Result[View, LayoutError]
+
 pub fn view(Array[Int64], Array[Int64], offset? : Int64, width? : Int64) -> Result[View, LayoutError]
 
 // Errors
@@ -45,6 +47,7 @@ pub struct View {
   // private fields
 }
 pub fn View::at(Self, Array[Int64]) -> Result[Span, LayoutError]
+pub fn View::describe(Self) -> String
 pub fn View::elements(Self) -> @bigint.BigInt
 pub fn View::internal(Self, budget? : Int32) -> Verdict
 pub fn View::packing(Self) -> Packing

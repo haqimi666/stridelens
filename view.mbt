@@ -1,11 +1,12 @@
 ///|
-/// A view over one byte address space. Construction snapshots caller arrays.
+/// A diagnostic for invalid input, separate from a proven layout conflict.
 #derive(Eq, Debug)
 pub(all) struct LayoutError {
   message : String
 }
 
 ///|
+/// A view over one byte address space. Construction snapshots caller arrays.
 #derive(Debug)
 pub struct View {
   priv dims : Array[Int64]
