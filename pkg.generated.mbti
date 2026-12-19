@@ -38,6 +38,7 @@ pub struct View {
 }
 pub fn View::at(Self, Array[Int64]) -> Result[Span, LayoutError]
 pub fn View::elements(Self) -> @bigint.BigInt
+pub fn View::internal(Self, budget? : Int32) -> Verdict
 pub fn View::span(Self) -> Span?
 pub fn View::violation(Self, Int64) -> Result[Array[Int64]?, LayoutError]
 

@@ -82,6 +82,16 @@ pub fn overlap(left : View, right : View, budget~ : Int32 = 16384) -> Verdict {
   guard left.span() is Some(a) else { return Disjoint }
   guard right.span() is Some(b) else { return Disjoint }
   let pending = [(root_block(left, a), root_block(right, b))]
+  search(left, right, pending, budget)
+}
+
+///|
+fn search(
+  left : View,
+  right : View,
+  pending : Array[(Block, Block)],
+  budget : Int32,
+) -> Verdict {
   let mut remaining = budget
   while pending.length() > 0 {
     if remaining <= 0 {
