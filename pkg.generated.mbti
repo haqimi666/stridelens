@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn overlap(View, View, budget? : Int32) -> Verdict
+
 pub fn view(Array[Int64], Array[Int64], offset? : Int64, width? : Int64) -> Result[View, LayoutError]
 
 // Errors
@@ -23,6 +25,13 @@ pub(all) struct Span {
   end_exclusive : @bigint.BigInt
 }
 
+#derive(Eq, @debug.Debug)
+pub(all) enum Verdict {
+  Disjoint
+  Overlap(Witness)
+  Unknown
+}
+
 #derive(@debug.Debug)
 pub struct View {
   // private fields
@@ -31,6 +40,13 @@ pub fn View::at(Self, Array[Int64]) -> Result[Span, LayoutError]
 pub fn View::elements(Self) -> @bigint.BigInt
 pub fn View::span(Self) -> Span?
 pub fn View::violation(Self, Int64) -> Result[Array[Int64]?, LayoutError]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Witness {
+  left : Array[Int64]
+  right : Array[Int64]
+  byte : @bigint.BigInt
+}
 
 // Type aliases
 
