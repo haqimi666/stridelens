@@ -18,20 +18,29 @@ fn main {
   if count == 1 && args[start] == "--help" {
     println("Usage: CAPACITY SHAPE:STRIDES:OFFSET:WIDTH [SECOND_VIEW]")
     println("Example: 32 4:8:0:4 ::19:2")
+    println("One buffer: --check CAPACITY MODE:NAME:VIEW [...]")
+    println("Example: --check 32 r:src:4:8:0:4 w:dst:4:8:4:4")
+    return
+  }
+  if count > 0 && args[start] == "--check" {
+    if count < 3 {
+      reject("expected a capacity and at least one r, w or rw binding")
+    }
+    let capacity = read_capacity(args[start + 1])
+    let uses = []
+    for i in (start + 2)..<args.length() {
+      uses.push(read_binding(args[i]))
+    }
+    match @sl.inspect_buffer(capacity, uses) {
+      Err(e) => reject(e.message)
+      Ok(report) => println(buffer_report(report).stringify())
+    }
     return
   }
   if count < 2 || count > 3 {
     reject("expected byte capacity and one or two views, use --help")
   }
-  let cap = args[start]
-  for ch in cap {
-    if ch < '0' || ch > '9' {
-      reject("expected a non-negative decimal byte capacity")
-    }
-  }
-  let capacity = @string.parse_int64(cap, radix=10) catch {
-    _ => reject("capacity must fit in a non-negative Int64")
-  }
+  let capacity = read_capacity(args[start])
   let left = read_view(args[start + 1])
   let report : Json = if count == 2 {
     {

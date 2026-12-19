@@ -1,0 +1,24 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "local/stridelens_stack_example"
+
+import {
+  "haqimi666/stridelens",
+  "moonbitstack/moonggml/tensor",
+  "moonbitstack/moontile/layout",
+  "moonbitstack/moonvec",
+}
+
+// Values
+pub fn from_moonggml(@tensor.Tensor) -> Result[@stridelens.View, @stridelens.LayoutError]
+
+pub fn from_moontile(@layout.Layout, unit_bytes~ : Int32, width~ : Int64, offset? : Int64) -> Result[@stridelens.View, @stridelens.LayoutError]
+
+pub fn from_moonvec(@moonvec.NDArray) -> Result[@stridelens.View, @stridelens.LayoutError]
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

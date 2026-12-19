@@ -1,6 +1,5 @@
 ///|
-/// An independently replayable witness. The byte is shared, even for
-/// differently sized elements whose start addresses do not coincide.
+/// One coordinate from each view and a byte common to both elements.
 #derive(Eq, Debug)
 pub(all) struct Witness {
   left : Array[Int64]
@@ -9,7 +8,7 @@ pub(all) struct Witness {
 }
 
 ///|
-/// Only Disjoint certifies absence of overlap. Unknown is never a safe pass.
+/// Unknown means the search exhausted its budget.
 #derive(Eq, Debug)
 pub(all) enum Verdict {
   Disjoint
@@ -76,8 +75,7 @@ fn Block::halves(self : Block, v : View) -> (Block, Block) {
 }
 
 ///|
-/// Compare two views of the same underlying storage. Each budget unit
-/// visits one block pair. No physical memory is accessed.
+/// Compare views of one allocation. Each budget unit visits one block pair.
 pub fn overlap(left : View, right : View, budget~ : Int32 = 16384) -> Verdict {
   guard left.span() is Some(a) else { return Disjoint }
   guard right.span() is Some(b) else { return Disjoint }
@@ -116,8 +114,7 @@ fn search(
       let byte = if x.low > y.low { x.low } else { y.low }
       return Overlap({ left: x.anchor, right: y.anchor, byte, })
     }
-    // The row representation describes whole views, never an internal
-    // subproblem. Try it once, after the inexpensive root checks.
+    // Row coordinates are relative to whole views, so use the root pair.
     if full_views && remaining == budget - 1 {
       if row_overlap(left, x, right, y) is Some(result) {
         return result

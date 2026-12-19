@@ -1,0 +1,10 @@
+import {
+  "haqimi666/stridelens" @sl,
+  "moonbitstack/moonvec" @vec,
+  "moonbitstack/moontile/layout" @tile,
+  "moonbitstack/moonggml/tensor" @gg,
+}
+
+import {
+  "moonbitstack/moonvar/slice",
+} for "wbtest"

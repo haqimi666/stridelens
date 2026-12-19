@@ -1,0 +1,2 @@
+# Checkout-only integration workspace. The core package needs no extra modules.
+/examples/stack/

@@ -35,4 +35,16 @@ jobs:
           run_view 2200000000 '20000,32:65536,4:0:4' '20000,32:65537,4:32768:4' | jq -e '.between.status == "disjoint"'
           run_view 2200000000 '20000,32:65536,4:0:4' '20000,32:65540,4:32768:4' | jq -e '.between == {"status":"overlap","left":["8162","0"],"right":["8161","31"],"byte":"534904832"}'
           if run_view 8 '::0:0'; then exit 1; fi
+          run_view --check 32 'r:reading:4:8:0:4' 'r:flag:4:8:4:1' 'w:new_field:4:8:3:2' | jq -e '.decision == "conflict" and ([.findings[].witness.byte] | sort) == ["3","4"]'
+          run_view --check 32 'r:reading:4:8:0:4' 'r:flag:4:8:4:1' 'w:new_field:4:8:5:2' | jq -e '.decision == "clear" and .findings == []'
+          if run_view --check 8 'r:dup:::0:1' 'w:dup:::2:1'; then exit 1; fi
       - run: moon fmt && git diff --exit-code
+      - name: Test MoonVec, MoonTile and MoonGGML adapters
+        working-directory: examples/stack
+        env:
+          BACKEND: ${{ matrix.backend }}
+        run: |
+          moon update
+          moon check --deny-warn --target "$BACKEND"
+          moon test . --target "$BACKEND"
+          moon fmt && git diff --exit-code

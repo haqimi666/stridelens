@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn inspect_buffer(Int64, Array[Binding], budget? : Int32, max_pairs? : Int32) -> Result[Report, LayoutError]
+
 pub fn overlap(View, View, budget? : Int32) -> Verdict
 
 pub fn parse_view(StringView) -> Result[View, LayoutError]
@@ -16,6 +18,36 @@ pub fn view(Array[Int64], Array[Int64], offset? : Int64, width? : Int64) -> Resu
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Access {
+  Read
+  Write
+  ReadWrite
+}
+
+#derive(@debug.Debug)
+pub(all) struct Binding {
+  name : String
+  access : Access
+  view : View
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Decision {
+  Clear
+  Conflict
+  Inconclusive
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Finding {
+  OutOfBounds(String, Array[Int64], Span)
+  InternalOverlap(String, Witness)
+  SharedByte(String, String, Witness)
+  Unresolved(String, String)
+  PairLimit
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) struct LayoutError {
   message : String
@@ -27,6 +59,13 @@ pub(all) enum Packing {
   Dense
   Padded
   Irregular
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Report {
+  decision : Decision
+  findings : Array[Finding]
+  pairs_checked : Int32
 }
 
 #derive(Eq, @debug.Debug)

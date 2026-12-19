@@ -1,84 +1,96 @@
 # StrideLens
 
-**Byte-level diagnostics for strided views in pure MoonBit.** Check a buffer boundary, find two indices sharing storage, or compare views of different element widths. Only the descriptors are needed.
+StrideLens 检查切片是否越界、两个视图是否占用同一字节，以及一组读写操作能否共用缓冲区。输入是形状、步长、起点和元素宽度。遇到重叠，程序会返回两边的坐标和一个共同字节。
 
-StrideLens 用形状、字节步长、起点和元素宽度检查内存布局。它不分配张量，不访问缓冲区，也不依赖特定硬件。比如两个元素分别占用字节 16–19 和 19–20。它们的起点不同，仍然共用字节 19。
+[MoonBit API](pkg.generated.mbti) · [Library guide](guide.mbt.md) · [MoonVec、MoonTile 和 MoonGGML 示例](https://github.com/haqimi666/stridelens/tree/main/examples/stack)
 
-## Run from source
+## 从一个字节的重叠开始
 
-Install the [MoonBit toolchain](https://www.moonbitlang.com/download/). This checkout uses only the standard library. The default target is Wasm GC. The JavaScript target additionally needs Node.js.
+安装 [MoonBit](https://www.moonbitlang.com/download/)，在终端运行以下命令。核心库只用标准库，默认目标为 Wasm GC。
 
 ```sh
 git clone https://github.com/haqimi666/stridelens.git
 cd stridelens
-moon check --deny-warn
-moon build
 moon test
 moon run cmd/main -- 32 '4:8:0:4' '::19:2'
 ```
 
-The first argument is the buffer capacity in bytes. Pass one or two descriptors of the form `shape:strides:offset:width`. Separate axes with commas. A scalar has two empty lists, as in `::19:2`. All numbers are decimal signed 64-bit integers. Dimensions and capacity must be nonnegative, width positive. Coordinates are zero-based. All displacements and widths are in **bytes**.
+第一块视图有 4 个元素，每隔 8 字节放一个，每个占 4 字节。第二块是一个从字节 19 开始、宽 2 字节的标量。
 
-## 可复现示例
+```text
+字节     16 17 18 19 20 21 22 23
+A[2]      x  x  x  x
+B                  x  x
+```
 
-| 命令参数（放在 `moon run cmd/main --` 后面） | 怎么看结果 | 可采取的操作 |
-| --- | --- | --- |
-| `8 '3:-3:5:2'` | 反向取样时，第 2 号元素占用区间 `[-1,1)`，左端越界 | 把起点改成 6，三次访问就都在容量内 |
-| `12 '2,3:0,4:0:4'` | 广播使两行的第一个元素都访问字节 0 | 只读广播可以共用。若要独立写入，可改用行步长 12 和容量 24 |
-| `32 '4:8:0:4' '::19:2'` | 两个视图各自都在容量内，第二个视图与第一个视图的第 2 号元素共用字节 19 | 将第二个视图起点改为 20，复查间隙能否容纳两个字节 |
-
-In the third case the first view touches four ranges, `[0,4)`, `[8,12)`, `[16,20)` and `[24,28)`. The scalar occupies `[19,21)`. The `between` field is
+输出中的 `between` 给出了两个坐标。`[]` 表示标量。
 
 ```json
 {"status":"overlap","left":["2"],"right":[],"byte":"19"}
 ```
 
-Moving the scalar to `[20,22)` changes the result to `disjoint` even though the two outer spans still intersect. All integers are JSON strings to preserve precision. A valid report exits with code 0, even when it finds an issue. Invalid input gives an error object and exit code 2.
+把 `::19:2` 改成 `::20:2`，B 就落在 A 的两个元素之间，结果变为 `disjoint`。
 
-## Reading a report
+## 参数和结果
 
-- `span` is the smallest half-open interval covering a view. It may contain unused bytes. An empty view has a null span.
-- `out_of_bounds` is null when every element fits. Otherwise it gives one index and the entire interval of that element.
-- `internal` compares distinct coordinates in a single view. `between` compares two views in the **same address space**. Both report one witness for `overlap`, a proof of separation for `disjoint`, or `unknown` when the search budget runs out. Treat `unknown` as unresolved.
-- Bounds and aliasing are independent checks. A view can be disjoint from itself at distinct coordinates and still extend outside its buffer. Overlap by itself says nothing about access order or whether writes are intended.
+第一个参数是缓冲区容量。后面跟一到两个 `形状:步长:起点:元素宽度`。各轴用逗号分隔，坐标从 0 开始。步长、起点、宽度和容量都以字节为单位。
 
-## Library and verification
+| 输入参数 | 检查结果 |
+| --- | --- |
+| `8 '3:-3:5:2'` | 反向切片的元素起点为 5、2、−1。坐标 [2] 访问区间 [−1, 1)，左端越界 |
+| `12 '2,3:0,4:0:4'` | 广播视图的 [0, 0] 和 [1, 0] 都访问字节 0 |
+| `24 '2,3:12,4:0:4'` | 行步长改为 12，两行可独立写入 |
 
-Read the [executable MoonBit guide](guide.mbt.md) and [public interface](pkg.generated.mbti). StrideLens uses exact integer arithmetic for address calculations. The command line runs the library with its default search limit.
+- `span` 给出最小覆盖区间，含左端、不含右端。区间内可以有空隙。空视图的结果为 `null`。
+- `out_of_bounds` 给出一个越界坐标和该元素的区间。全部在容量内时为 `null`。
+- `internal` 比较同一视图内的不同坐标，`between` 比较两个视图。结果为 `overlap`、`disjoint` 或 `unknown`。最后一种表示搜索预算用尽，仍无法判定。
+
+输入使用十进制有符号 64 位整数。维度和容量非负，元素宽度为正。地址和元素总数用任意精度整数计算，JSON 以字符串保留精度。输出有效报告时退出码为 0，参数错误时为 2。
+
+## 同时检查多个读写区域
+
+一条 8 字节记录里，读数占字节 0 到 3，标记占字节 4。还要写入一个 2 字节字段，放在哪里合适？
 
 ```sh
-moon test --release
-moon test --target js
-moon test --release --target js
+moon run cmd/main -- --check 32 'r:reading:4:8:0:4' 'r:flag:4:8:4:1' 'w:new_field:4:8:3:2'
+moon run cmd/main -- --check 32 'r:reading:4:8:0:4' 'r:flag:4:8:4:1' 'w:new_field:4:8:5:2'
 ```
 
-The [independent test oracle](oracle_test.mbt) enumerates individual bytes for 676 small layouts and 18,225 ordered pairs. It checks returned coordinates as well as decisions. [Row tests](rows_test.mbt) cover another 4,032 ordered pairs and check that one block visit suffices. Continuous integration runs both targets and replays the command-line cases above.
+第一条在字节 3 和 4 分别碰到读数和标记，结果为 `conflict`。第二条把新字段移到字节 5 和 6，结果为 `clear`。
 
-## 图像裁剪与不同的行间距
+`--check` 在每个视图前加上 `读写模式:名称:`。名称要唯一，不能为空或包含冒号。`r` 表示读，`w` 表示写，`rw` 表示读写。每次检查同一缓冲区、同一阶段内需要独立访问的视图，所有偏移相对于同一个起点。
 
-两块裁剪区域各有 20,000 行，每行保留 32 个 4 字节像素。第一块从字节 0 开始，行间距为 65,536 字节。第二块从字节 32,768 开始。只调整第二块的行间距，就会改变两者是否相交。
+多个读者可以共享字节。只要一方写入，检查就会报告重叠。写入视图还会检查内部重叠。存在越界或冲突时返回 `conflict`，未发现冲突但有检查未完成时返回 `inconclusive`，全部通过时返回 `clear`。具体限制见[读写检查](guide.mbt.md#checking-an-unordered-phase)。
+
+## 图像裁剪
+
+两块裁剪区域各有 20,000 行，每行保留 32 个 4 字节像素。第一块从字节 0 开始，行间距为 65,536 字节。第二块从字节 32,768 开始。
 
 ```sh
 moon run cmd/main -- 2200000000 '20000,32:65536,4:0:4' '20000,32:65537,4:32768:4'
 moon run cmd/main -- 2200000000 '20000,32:65536,4:0:4' '20000,32:65540,4:32768:4'
 ```
 
-| 第二块的行间距 | `between` | 手工核验 |
-| --- | --- | --- |
-| 65,537 | `disjoint` | 每行多走 1 字节。到最后一行累计偏移仍不足以碰到下一行的像素 |
-| 65,540 | `overlap` | `8162 × 65536` 与 `32768 + 8161 × 65540 + 31 × 4` 都等于 534904832 |
+第二块的行间距为 65,537 时，两块分离。改成 65,540 后，A 的 [8162, 0] 和 B 的 [8161, 31] 从同一个字节开始。
 
-旧版 `f1c1425` 在默认搜索上限下对两组都返回 `unknown`。现在按[行区间计算](guide.mbt.md#comparing-two-cropped-images)，这两组在一次块访问内就能得到结论。这里的行间距是构造的测试参数，程序只处理元数据。
-
-## Compare with real arrays
-
-The optional [Python example](examples/check_numpy_views.py) takes seven pairs of slices of a single NumPy allocation, sends only their relative descriptors to the command line, checks the result against [`numpy.shares_memory`](https://numpy.org/doc/stable/reference/generated/numpy.shares_memory.html) and replays both coordinates for every hit. Run with Python 3.10+ and NumPy installed.
-
-```sh
-python examples/check_numpy_views.py
-python examples/check_numpy_views.py --target js
+```text
+8162 × 65536 = 32768 + 8161 × 65540 + 31 × 4 = 534904832
 ```
 
-[NumPy](https://github.com/numpy/numpy) ([BSD-3-Clause license](https://github.com/numpy/numpy/blob/main/LICENSE.txt)) is an external comparison in this example only. No NumPy code is included or required by the MoonBit library.
+两例都能在一次块访问内判定。[行区间算法](guide.mbt.md#comparing-two-cropped-images)直接用步长和行宽计算。
 
-The implementation and fixtures were developed for this library. [MIT license](LICENSE).
+## 测试与示例
+
+```sh
+moon check --deny-warn
+moon build
+moon test --release
+moon test --target js
+```
+
+JavaScript 目标需要 Node.js。[逐字节测试](oracle_test.mbt)核对 676 个小布局和 18,225 对视图。[行布局测试](rows_test.mbt)另核对 4,032 对视图。[读写测试](access_oracle_test.mbt)枚举三个视图的布局与读写模式，共 5,832 组。
+
+- 在源码目录进入 `examples/stack`，运行 `moon test .`。示例会从 Mooncakes 获取依赖，实际调用 MoonVec、MoonTile 和 MoonGGML。
+- 安装 Python 3.10+ 和 [NumPy](https://github.com/numpy/numpy) 后，在仓库根目录运行 `python examples/check_numpy_views.py`。脚本比较七组数组切片和 [numpy.shares_memory](https://numpy.org/doc/stable/reference/generated/numpy.shares_memory.html) 的结果，并按坐标复核重叠字节。NumPy 使用 [BSD-3-Clause](https://github.com/numpy/numpy/blob/main/LICENSE.txt) 许可证。
+
+[MIT License](LICENSE)

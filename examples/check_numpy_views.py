@@ -1,7 +1,6 @@
 """Compare views of a single NumPy allocation with the MoonBit CLI.
 
 Run from a checkout with Python 3.10+, NumPy and moon on PATH.
-No absolute addresses, array contents or Python objects go to the CLI.
 """
 
 import argparse
@@ -35,8 +34,7 @@ def contains(base, view, coordinate, byte):
 
 
 def compare(base, label, left, right, backend):
-    # Both arrays below are constructed from base. Comparing unrelated
-    # allocations by relative offset would produce meaningless results.
+    # Both offsets are relative to the same allocation.
     command = [
         "moon", "run", "cmd/main", "--target", backend, "--", str(base.nbytes),
         descriptor(base, left), descriptor(base, right),

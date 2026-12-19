@@ -56,6 +56,35 @@ test "a scalar moves one byte into the gap" {
 }
 ```
 
+## Checking an unordered phase
+
+Use one binding per named view in a shared allocation. Here one channel is read twice and the other is written independently. Sliding the destination by one byte makes it overlap both readers.
+
+```mbt check
+///|
+test "stereo output may reuse padding between samples" {
+  let a = @stridelens.parse_view("4:4:0:2").unwrap()
+  let left : @stridelens.Binding = { name: "left", access: Read, view: a, }
+  let meter : @stridelens.Binding = { ..left, name: "meter", }
+  let right : @stridelens.Binding = {
+    name: "right",
+    access: Write,
+    view: @stridelens.parse_view("4:4:2:2").unwrap(),
+  }
+  let ok = @stridelens.inspect_buffer(16, [left, meter, right]).unwrap()
+  assert_eq(ok.decision, Clear)
+  assert_eq(ok.pairs_checked, 2)
+  let shifted = { ..right, view: @stridelens.parse_view("4:4:1:2").unwrap(), }
+  let bad = @stridelens.inspect_buffer(16, [left, meter, shifted]).unwrap()
+  assert_eq(bad.decision, Conflict)
+  assert_eq(bad.findings.length(), 2)
+}
+```
+
+The checker scans views in order of their lowest occupied byte. It retires expired intervals and skips reader pairs. For intersecting spans with a writer, it checks actual byte overlap. Within each finding, the names and coordinates follow input order. Out-of-bounds views participate in the comparisons.
+
+`max_pairs` limits the number of candidate pairs to 4,096 by default. `PairLimit` means some pairs remain unchecked. `Unresolved` identifies an individual check that ran out of budget. Either yields `Inconclusive` unless a known conflict takes precedence. Both limits accept zero.
+
 ## Comparing two cropped images
 
 When all active inner axes form a contiguous run and only the outer axis can introduce a gap, two views reduce to two sequences of rows. Reversing an axis changes how a coordinate is decoded, but preserves the sequence of byte intervals in increasing address order. Broadcasts add no distinct addresses.
@@ -94,4 +123,4 @@ test "insufficient work is inconclusive" {
 }
 ```
 
-The default budget is 16,384 work units. Each search visit counts one block pair. The internal check also counts its initial subdivisions. It can take many visits to separate sparse interleaved views. The budget limits visits, not elapsed time, memory or input rank. There is no guarantee of a decision for every layout under a fixed budget.
+The default budget is 16,384 block visits per check. Each visit compares one block pair. Internal checks also count the initial subdivisions. For sparse layouts that return `Unknown`, increase `budget` to explore more blocks.
