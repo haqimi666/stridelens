@@ -17,11 +17,20 @@ pub(all) struct LayoutError {
   message : String
 }
 
+#derive(Eq, @debug.Debug)
+pub(all) struct Span {
+  start : @bigint.BigInt
+  end_exclusive : @bigint.BigInt
+}
+
 #derive(@debug.Debug)
 pub struct View {
   // private fields
 }
+pub fn View::at(Self, Array[Int64]) -> Result[Span, LayoutError]
 pub fn View::elements(Self) -> @bigint.BigInt
+pub fn View::span(Self) -> Span?
+pub fn View::violation(Self, Int64) -> Result[Array[Int64]?, LayoutError]
 
 // Type aliases
 
