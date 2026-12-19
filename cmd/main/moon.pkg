@@ -1,0 +1,7 @@
+import {
+  "haqimi666/stridelens" @sl,
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+}
+
+pkgtype(kind: "executable")

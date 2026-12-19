@@ -21,4 +21,16 @@ jobs:
       - run: moon build --target ${{ matrix.backend }}
       - run: moon test --target ${{ matrix.backend }}
       - run: moon test --release --target ${{ matrix.backend }}
+      - name: Replay layout diagnostics
+        shell: bash
+        env:
+          BACKEND: ${{ matrix.backend }}
+        run: |
+          set -eo pipefail
+          run_view() { moon run cmd/main --target "$BACKEND" -- "$@"; }
+          run_view 8 '3:-3:5:2' | jq -e '.left.out_of_bounds == {"index":["2"],"interval":["-1","1"]}'
+          run_view 12 '2,3:0,4:0:4' | jq -e '.left.internal == {"status":"overlap","left":["0","0"],"right":["1","0"],"byte":"0"}'
+          run_view 32 '4:8:0:4' '::19:2' | jq -e '.between.status == "overlap" and .between.byte == "19"'
+          run_view 32 '4:8:0:4' '::20:2' | jq -e '.between.status == "disjoint"'
+          if run_view 8 '::0:0'; then exit 1; fi
       - run: moon fmt && git diff --exit-code
