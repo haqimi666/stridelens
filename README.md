@@ -2,9 +2,45 @@
 
 StrideLens 检查切片是否越界、两个视图是否占用同一字节，以及一组读写操作能否共用缓冲区。输入是形状、步长、起点和元素宽度。遇到重叠，程序会返回两边的坐标和一个共同字节。
 
-[MoonBit API](pkg.generated.mbti) · [Library guide](guide.mbt.md) · [MoonVec、MoonTile 和 MoonGGML 示例](https://github.com/haqimi666/stridelens/tree/main/examples/stack)
+[MoonBit API](https://github.com/haqimi666/stridelens/blob/main/pkg.generated.mbti) · [Library guide](https://github.com/haqimi666/stridelens/blob/main/guide.mbt.md) · [MoonVec、MoonTile 和 MoonGGML 示例](https://github.com/haqimi666/stridelens/tree/main/examples/stack)
 
-## 从一个字节的重叠开始
+## 找出两个视图共用的字节
+
+在 MoonBit 模块目录中安装 StrideLens。也可以新建一个空目录，先在 `moon.mod` 里写一行 `name = "demo/example"`。
+
+```sh
+moon add haqimi666/stridelens@0.1.0
+```
+
+在 `moon.mod` 同一目录下建两个文件。
+
+`moon.pkg`
+
+```text
+import {
+  "haqimi666/stridelens",
+}
+
+pkgtype(kind: "executable")
+```
+
+`main.mbt`
+
+```mbt
+fn main {
+  let a = @stridelens.parse_view("4:8:0:4").unwrap()
+  let b = @stridelens.parse_view("::19:2").unwrap()
+  match @stridelens.overlap(a, b) {
+    Overlap(w) => println(w.byte)
+    Disjoint => println("disjoint")
+    Unknown => println("unknown")
+  }
+}
+```
+
+运行 `moon run .`，输出 `19`。把第二个视图的起点从 19 改成 20，输出就变成 `disjoint`。
+
+## 用命令行查看重叠位置
 
 安装 [MoonBit](https://www.moonbitlang.com/download/)，在终端运行以下命令。核心库只用标准库，默认目标为 Wasm GC。
 
@@ -29,7 +65,7 @@ B                  x  x
 {"status":"overlap","left":["2"],"right":[],"byte":"19"}
 ```
 
-把 `::19:2` 改成 `::20:2`，B 就落在 A 的两个元素之间，结果变为 `disjoint`。
+当 B 从字节 20 开始时，它占用字节 20 和 21，正好落在 A 的两个元素之间。
 
 ## 参数和结果
 
@@ -60,7 +96,7 @@ moon run cmd/main -- --check 32 'r:reading:4:8:0:4' 'r:flag:4:8:4:1' 'w:new_fiel
 
 `--check` 在每个视图前加上 `读写模式:名称:`。名称要唯一，不能为空或包含冒号。`r` 表示读，`w` 表示写，`rw` 表示读写。每次检查同一缓冲区、同一阶段内需要独立访问的视图，所有偏移相对于同一个起点。
 
-多个读者可以共享字节。只要一方写入，检查就会报告重叠。写入视图还会检查内部重叠。存在越界或冲突时返回 `conflict`，未发现冲突但有检查未完成时返回 `inconclusive`，全部通过时返回 `clear`。具体限制见[读写检查](guide.mbt.md#checking-an-unordered-phase)。
+多个读者可以共享字节。只要一方写入，检查就会报告重叠。写入视图还会检查内部重叠。存在越界或冲突时返回 `conflict`，未发现冲突但有检查未完成时返回 `inconclusive`，全部通过时返回 `clear`。具体限制见[读写检查](https://github.com/haqimi666/stridelens/blob/main/guide.mbt.md#checking-an-unordered-phase)。
 
 ## 图像裁剪
 
@@ -77,7 +113,7 @@ moon run cmd/main -- 2200000000 '20000,32:65536,4:0:4' '20000,32:65540,4:32768:4
 8162 × 65536 = 32768 + 8161 × 65540 + 31 × 4 = 534904832
 ```
 
-两例都能在一次块访问内判定。[行区间算法](guide.mbt.md#comparing-two-cropped-images)直接用步长和行宽计算。
+两例都能在一次块访问内判定。[行区间算法](https://github.com/haqimi666/stridelens/blob/main/guide.mbt.md#comparing-two-cropped-images)直接用步长和行宽计算。
 
 ## 测试与示例
 
@@ -88,9 +124,9 @@ moon test --release
 moon test --target js
 ```
 
-JavaScript 目标需要 Node.js。[逐字节测试](oracle_test.mbt)核对 676 个小布局和 18,225 对视图。[行布局测试](rows_test.mbt)另核对 4,032 对视图。[读写测试](access_oracle_test.mbt)枚举三个视图的布局与读写模式，共 5,832 组。
+JavaScript 目标需要 Node.js。[逐字节测试](https://github.com/haqimi666/stridelens/blob/main/oracle_test.mbt)核对 676 个小布局和 18,225 对视图。[行布局测试](https://github.com/haqimi666/stridelens/blob/main/rows_test.mbt)另核对 4,032 对视图。[读写测试](https://github.com/haqimi666/stridelens/blob/main/access_oracle_test.mbt)枚举三个视图的布局与读写模式，共 5,832 组。
 
 - 在源码目录进入 `examples/stack`，运行 `moon test .`。示例会从 Mooncakes 获取依赖，实际调用 MoonVec、MoonTile 和 MoonGGML。
 - 安装 Python 3.10+ 和 [NumPy](https://github.com/numpy/numpy) 后，在仓库根目录运行 `python examples/check_numpy_views.py`。脚本比较七组数组切片和 [numpy.shares_memory](https://numpy.org/doc/stable/reference/generated/numpy.shares_memory.html) 的结果，并按坐标复核重叠字节。NumPy 使用 [BSD-3-Clause](https://github.com/numpy/numpy/blob/main/LICENSE.txt) 许可证。
 
-[MIT License](LICENSE)
+[MIT License](https://github.com/haqimi666/stridelens/blob/main/LICENSE)
